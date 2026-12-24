@@ -19,6 +19,7 @@ import io
 import re
 import subprocess
 import sys
+import tarfile
 from pathlib import Path, PurePosixPath
 
 import freetype
@@ -27,7 +28,7 @@ from fontTools.ttLib import woff2
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-K64F_FILE = re.compile(r"(game|web)/.*(k64f|fantasy).*\.(fnt|ttf|woff2)", re.I)
+K64F_FILE = re.compile(r"(game|web)/.*(k64f|fantasy).*\.(fnt|png|ttf|woff2)", re.I)
 UNHINTED = (
     freetype.FT_LOAD_RENDER | freetype.FT_LOAD_TARGET_MONO | freetype.FT_LOAD_NO_HINTING | freetype.FT_LOAD_NO_AUTOHINT
 )
@@ -37,20 +38,16 @@ HINTED = freetype.FT_LOAD_RENDER
 Glyphs = dict[int, tuple[float, frozenset]]
 
 
-def git(*args: str) -> bytes:
-    return subprocess.run(["git", "-C", str(ROOT), *args], check=True, stdout=subprocess.PIPE).stdout
-
-
-def list_files(ref: str | None) -> set[str]:
-    if ref:
-        names = git("ls-tree", "-r", "--name-only", ref, "game", "web").decode().splitlines()
-    else:
-        names = [p.relative_to(ROOT).as_posix() for d in ("game", "web") for p in (ROOT / d).rglob("*")]
-    return {name for name in names if K64F_FILE.fullmatch(name)}
-
-
-def read(name: str, ref: str | None) -> bytes:
-    return git("show", f"{ref}:{name}") if ref else (ROOT / name).read_bytes()
+def load(ref: str | None) -> dict[str, bytes]:
+    """The K64F files (and BMFont pages) of the work tree or, in one git call, of a ref."""
+    if not ref:
+        paths = {p.relative_to(ROOT).as_posix(): p for d in ("game", "web") for p in (ROOT / d).rglob("*")}
+        return {name: path.read_bytes() for name, path in paths.items() if K64F_FILE.fullmatch(name)}
+    archive = subprocess.run(
+        ["git", "-C", str(ROOT), "archive", "--format=tar", ref, "game", "web"], check=True, stdout=subprocess.PIPE
+    ).stdout
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+        return {m.name: tar.extractfile(m).read() for m in tar if m.isfile() and K64F_FILE.fullmatch(m.name)}
 
 
 def pixels(ink: np.ndarray, left: int, top: int) -> frozenset:
@@ -58,11 +55,11 @@ def pixels(ink: np.ndarray, left: int, top: int) -> frozenset:
     return frozenset(zip((xs + left).tolist(), (top - ys).tolist()))
 
 
-def render_bmfont(name: str, ref: str | None) -> tuple[tuple, Glyphs]:
-    text = read(name, ref).decode("utf-8")
+def render_bmfont(name: str, files: dict[str, bytes]) -> tuple[tuple, Glyphs]:
+    text = files[name].decode("utf-8")
     line_height, base = map(int, re.search(r"lineHeight=(\d+) base=(\d+)", text).groups())
     page_name = str(PurePosixPath(name).with_name(re.search(r'file="([^"]+)"', text).group(1)))
-    page = np.asarray(Image.open(io.BytesIO(read(page_name, ref))).convert("RGBA"))[:, :, 3] > 127
+    page = np.asarray(Image.open(io.BytesIO(files[page_name])).convert("RGBA"))[:, :, 3] > 127
     glyphs = {}
     for row in re.findall(r"^char (.+)$", text, re.M):
         c = {key: int(value) for key, value in re.findall(r"(\w+)=(\S+)", row)}
@@ -77,6 +74,8 @@ def render_outlines(data: bytes, flags: int) -> tuple[tuple, Glyphs]:
     face.set_pixel_sizes(0, face.units_per_EM // (64 if face.units_per_EM % 100 else 100))
     glyphs = {}
     for code, index in face.get_chars():
+        if not index:  # freetype-py ends the list with a (0, 0) entry
+            continue
         face.load_glyph(index, flags)
         slot, bitmap = face.glyph, face.glyph.bitmap
         ink = np.array(bitmap.buffer, dtype=np.uint8).reshape(bitmap.rows, -1) if bitmap.rows else np.zeros((0, 0))
@@ -88,10 +87,10 @@ def render_outlines(data: bytes, flags: int) -> tuple[tuple, Glyphs]:
     return (face.ascender, face.descender, face.units_per_EM), glyphs
 
 
-def renderings(name: str, ref: str | None) -> dict[str, tuple[tuple, Glyphs]]:
+def renderings(name: str, files: dict[str, bytes]) -> dict[str, tuple[tuple, Glyphs]]:
     if name.endswith(".fnt"):
-        return {"bitmap": render_bmfont(name, ref)}
-    data = read(name, ref)
+        return {"bitmap": render_bmfont(name, files)}
+    data = files[name]
     if name.endswith(".ttf"):
         return {"unhinted": render_outlines(data, UNHINTED)}
     ttf = io.BytesIO()
@@ -143,14 +142,15 @@ def main() -> int:
     parser.add_argument("--against", metavar="REF", help="git ref whose other glyphs must be unchanged")
     args = parser.parse_args()
 
-    files = list_files(None)
-    old_files = list_files(args.against) if args.against else set()
-    failures = [f"{name}: missing, but in {args.against}" for name in sorted(old_files - files)]
-    if not files:
+    files = load(None)
+    old_files = load(args.against) if args.against else {}
+    failures = [f"{name}: missing, but in {args.against}" for name in sorted(old_files.keys() - files.keys())]
+    fonts = sorted(name for name in files if not name.endswith(".png"))
+    if not fonts:
         failures.append("no K64F files found")
-    for name in sorted(files):
-        new = renderings(name, None)
-        old = renderings(name, args.against) if name in old_files else {}
+    for name in fonts:
+        new = renderings(name, files)
+        old = renderings(name, old_files) if name in old_files else {}
         problems = []
         for mode, rendering in new.items():
             found = check_mirror(rendering[1], args.source, args.target)
@@ -162,7 +162,7 @@ def main() -> int:
             print(f"PASS {name} ({'+'.join(new)}): mirror{compared}")
     for failure in failures:
         print(f"FAIL {failure}")
-    print(f"{len(failures)} difference(s) in {len(files)} file(s)")
+    print(f"{len(failures)} difference(s) in {len(fonts)} file(s)")
     return 1 if failures else 0
 
 

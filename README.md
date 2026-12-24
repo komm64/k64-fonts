@@ -508,6 +508,8 @@ Modifications to WenQuanYi Bitmap Song are released under GPL v2 with the same f
 | `align_targets.py` | Put every role of every target on the K64F line box / cap height (idempotent; run after the bakes) |
 | `check_alignment.py` | Verify the cross-script alignment rules; exits 1 on a violation |
 | `verify_k64f_targets.py` | Verify all game/Web K64F target pixels and metrics against the canonical 16px atlas |
+| `add_k64f_glyph_mirror.py` | Add a K64F glyph as the horizontal mirror of another (◄ from ►) to the master TTF, or with `--bmfont` to the legacy root BMFont |
+| `check_glyph_mirror.py` | Verify that pair in every K64F file; `--against <ref>` also verifies that no other glyph changed |
 | `godot_fonts.py` | Godot font stacks (`stacks`) and copying one target into a game project (`sync`) |
 | `render_readcheck.py` | Confusable-pair visual QA (Il1, O0, rn/m, etc.) |
 | `diff_fonts.py` | Glyph + metrics diff between two TTFs |
