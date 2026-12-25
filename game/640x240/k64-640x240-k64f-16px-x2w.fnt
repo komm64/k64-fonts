@@ -1,7 +1,7 @@
 info face="komm64Fantasy" size=16 bold=0 italic=0 charset="" unicode=1 stretchH=100 smooth=0 aa=0 padding=0,0,0,0 spacing=0,0
 common lineHeight=16 base=12 scaleW=1024 scaleH=256 pages=1 packed=0
 page id=0 file="k64-640x240-k64f-16px-x2w_0.png"
-chars count=606
+chars count=607
 char id=32 x=0 y=0 width=0 height=0 xoffset=0 yoffset=0 xadvance=16 page=0 chnl=15
 char id=160 x=0 y=0 width=0 height=0 xoffset=0 yoffset=0 xadvance=16 page=0 chnl=15
 char id=8192 x=0 y=0 width=0 height=0 xoffset=0 yoffset=0 xadvance=16 page=0 chnl=15
@@ -605,6 +605,7 @@ char id=9496 x=352 y=144 width=16 height=16 xoffset=0 yoffset=0 xadvance=16 page
 char id=9608 x=368 y=144 width=16 height=16 xoffset=0 yoffset=0 xadvance=16 page=0 chnl=15
 char id=9658 x=384 y=144 width=16 height=16 xoffset=0 yoffset=0 xadvance=16 page=0 chnl=15
 char id=9660 x=400 y=144 width=16 height=16 xoffset=0 yoffset=0 xadvance=16 page=0 chnl=15
-char id=9679 x=416 y=144 width=16 height=16 xoffset=0 yoffset=0 xadvance=16 page=0 chnl=15
-char id=9829 x=432 y=144 width=16 height=16 xoffset=0 yoffset=0 xadvance=16 page=0 chnl=15
-char id=9834 x=448 y=144 width=16 height=16 xoffset=0 yoffset=0 xadvance=16 page=0 chnl=15
+char id=9668 x=416 y=144 width=16 height=16 xoffset=0 yoffset=0 xadvance=16 page=0 chnl=15
+char id=9679 x=432 y=144 width=16 height=16 xoffset=0 yoffset=0 xadvance=16 page=0 chnl=15
+char id=9829 x=448 y=144 width=16 height=16 xoffset=0 yoffset=0 xadvance=16 page=0 chnl=15
+char id=9834 x=464 y=144 width=16 height=16 xoffset=0 yoffset=0 xadvance=16 page=0 chnl=15
